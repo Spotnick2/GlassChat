@@ -93,3 +93,19 @@ types and times, never what anyone said.
 | 15.6 | A tab of the probe's own, after a logout on the same character: does it come back, and does it catch the probe's line? | Item 8's open half, and `tabsCatch`. | *Pending.* |
 | 15.7 | Optional, two accounts: settings and layout sent from the other account, received, applied by the offer's link. | The layout ranges (#132 F3) accept what the client really saves. | *Pending.* |
 | 15.8 | `/gchat failures` over the session: counts, and any `blocked` or `forbidden` key. | #132 F2's record, in game. | *Pending.* |
+
+## Secure commands from the sent history (section 16, #165; 2026-12-21, 71542)
+
+`/fp steps chat target` (`Tools/ChatProbe/Target.lua`), then the client's own taint log
+(`/console taintLog 1`, `Logs\taint.log`). Each attempt is `/target player`, out of combat; "refused"
+means `ADDON_ACTION_FORBIDDEN` naming GlassChat and `TargetUnit()`.
+
+| # | Question | Result |
+|---|---|---|
+| 16.1 | A typed `/target player` in a fresh session. | **Runs** (session #965-967, no refusal). One earlier run (#962) recorded a refusal, but the owner may have used Up or targeted an NPC first in it: not counted. |
+| 16.2 | The same, brought back with GlassChat's Up (`History.lua`, `edit:SetText`). | **Refused.** `taint.log`: "An action was blocked because of taint from GlassChat - TargetUnit()", with `ChatFrame1EditBox:GetText()` as the source: the box's text carries the taint of the code that set it. Also out of combat (2026-12-14, in a dungeon) and in combat (2026-12-12). |
+| 16.3 | Typed again right after a refused one. | **Runs** (one refusal logged in session #967 for the sequence typed, Up, typed). Typing the text makes it the player's again: nothing sticks. |
+| 16.4-16.7 | A recalled emote before a typed `/target`; Blizzard's Alt+Up, with GlassChat's arrows on, off, and after a reload (only replayed lines). | Not measured cleanly (#962's run was mixed up). Not needed for the fix: secure commands are no longer recalled or replayed. |
+
+**What GlassChat does:** a secure command (Blizzard's `IsSecureCmd`) is never recorded, recalled
+or replayed into the native history, and Up leaves a typed one alone (#165).
