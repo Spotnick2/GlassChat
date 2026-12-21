@@ -10,6 +10,13 @@
 -- (Blizzard calls it on send, ChatFrameEditBox.lua:252-280). They are also
 -- replayed into the native history, so Alt+Up/Down (arrows option off)
 -- knows them too.
+--
+-- Never a secure command (/target, /cast, /use, /focus, /click...; #165).
+-- Text an addon puts in the box carries the addon's taint, so a secure
+-- command sent from it is refused and blamed on GlassChat (measured
+-- 2026-12-21, 71542: taint.log names ChatFrame1EditBox:GetText() as the
+-- source of "TargetUnit() blocked because of taint from GlassChat"). Typing
+-- the text again makes it the player's: the next typed /target works.
 
 GlassChat = GlassChat or {}
 local GC = GlassChat
@@ -37,9 +44,37 @@ local function resetAll()
     for _, s in pairs(state) do s.index, s.draft = 0, nil end
 end
 
+-- Whether a line is a secure command, which only the player's own typing can
+-- send (header). The command is the first word, as Blizzard parses it
+-- (ChatFrameEditBox.lua:224-242), tested with Blizzard's own IsSecureCmd
+-- (SlashCommandsRegistry.lua:21), which knows every alias and locale. A
+-- secret, or a client without the test, counts as one: a line left out is
+-- better than a command the game refuses.
+local function secureCommand(text)
+    if API.IsSecret(text) then return true end
+    if type(text) ~= "string" then return false end
+    local cmd = text:match("^(/[^%s]+)")
+    if not cmd then return false end
+    local test = rawget(_G, "IsSecureCmd")
+    if type(test) ~= "function" then return true end
+    local ok, secure = pcall(test, cmd)
+    return not ok or secure == true
+end
+
+-- The saved lines Up/Down may bring back. Built per press, never written
+-- back: the saved list keeps what an earlier version recorded.
+local function recallable()
+    local out = {}
+    for _, line in ipairs(sent()) do
+        if not secureCommand(line) then out[#out + 1] = line end
+    end
+    return out
+end
+
 local function record(_, text)
     if type(text) ~= "string" or API.IsSecret(text) or text == "" then return end
     resetAll()
+    if secureCommand(text) then return end
     local list = sent()
     if list[#list] == text then return end   -- Blizzard may add the same line twice in one send
     list[#list + 1] = text
@@ -85,14 +120,21 @@ local function restoreDraft(edit, d)
 end
 
 -- Up: one line older. Down: one line newer; past the newest, back to the
--- draft, destination included. The list is newest last.
+-- draft, destination included. The list is newest last. A typed secure
+-- command is left alone: put back by Down, it would be ours (header).
 local function onArrow(edit, key)
     if not GC.db.plainArrows or (key ~= "UP" and key ~= "DOWN") or locked() or suggesting(edit) then return end
-    local list, s = sent(), state[edit]
+    local s = state[edit]
+    if not s then return end
+    local list = recallable()
     local n = #list
-    if n == 0 or not s then return end
+    if n == 0 then return end
     if key == "UP" then
-        if s.index == 0 then s.draft = saveDraft(edit) end
+        if s.index == 0 then
+            local d = saveDraft(edit)
+            if secureCommand(d.text) then return end
+            s.draft = d
+        end
         if s.index < n then s.index = s.index + 1 end
     else
         if s.index == 0 then return end
@@ -112,7 +154,7 @@ function History.EditBox(edit)
     if state[edit] then return end
     state[edit] = { index = 0 }
     local ok, err = pcall(function()
-        for _, line in ipairs(sent()) do edit:AddHistoryLine(line) end
+        for _, line in ipairs(recallable()) do edit:AddHistoryLine(line) end
     end)
     if not ok then API.Fail("history replay " .. tostring(edit:GetName()), err) end
     -- Hooked only AFTER the replay, so replayed lines aren't recorded again.
@@ -126,4 +168,4 @@ GC.Chat.OnEachFrame("history", function(f)
     if edit then History.EditBox(edit) end
 end)
 
-History._test = { record = record, sent = sent, onArrow = onArrow, state = state }
+History._test = { record = record, sent = sent, onArrow = onArrow, state = state, secureCommand = secureCommand }

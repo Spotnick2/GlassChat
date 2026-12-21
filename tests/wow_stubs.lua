@@ -623,6 +623,13 @@ function FCF_OpenTemporaryWindow() end
 function FCF_FadeInChatFrame(chatFrame) end
 function FCF_FadeOutChatFrame(chatFrame) end
 
+-- Blizzard's secure-command test (SlashCommandsRegistry.lua:21): true for a
+-- command in the secure registry, any case, else nil. A few of its commands.
+WoW.secureCmds = { ["/TARGET"] = true, ["/TAR"] = true, ["/CAST"] = true, ["/USE"] = true, ["/FOCUS"] = true }
+function IsSecureCmd(command)
+    if WoW.secureCmds[string.upper(command)] then return true end
+end
+
 -- Chat messaging lockdown (Retail 12.x; never seen on Forever so far).
 C_ChatInfo = { InChatMessagingLockdown = function() return WoW.chatLockdown == true end }
 

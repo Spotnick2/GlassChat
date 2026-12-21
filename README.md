@@ -53,9 +53,11 @@ ignored, so no tabs open at login.
 - A time on every line (`/gchat stamps`).
 
 **History.** Up and Down recall what you sent, with no Alt, and an unfinished whisper stays a
-whisper. Each window keeps 1000 lines instead of 128 (`/gchat lines`). `/gchat keep on` brings
-back what players said after a `/reload` or the next login, above a "previous session" line: up
-to 200 lines per window, a day old at most, never addon or system lines. It is off by default.
+whisper. Commands that target, cast or use (`/target`, `/cast`, `/use`, `/focus`...) are left out:
+the game only runs those when you type them yourself. Each window keeps 1000 lines instead of 128
+(`/gchat lines`). `/gchat keep on` brings back what players said after a `/reload` or the next
+login, above a "previous session" line: up to 200 lines per window, a day old at most, never
+addon or system lines. It is off by default.
 
 **Alerts.** A sound and a flashing taskbar icon when public, guild, party or raid chat mentions
 your first name or your surname (`/gchat alert name` to change that) or words you add; every
