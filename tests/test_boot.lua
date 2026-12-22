@@ -102,6 +102,9 @@ for _, c in ipairs({
     if c.says == 1 then check(chatHas(COLLECTING), name .. ": the collecting line") end
     eq(#(ChatFrame1._lines or {}), 0, name .. ": nothing written to the window directly")
     eq(next(GlassChat.failures), nil, name .. ": nothing failed")
+    -- /gchat version reads the running client's build, never a fixed one.
+    SlashCmdList.GLASSCHAT("version")
+    eq(WoW.chat[#WoW.chat], "|cff7fd4ffGlassChat|r client 1.60.1.99999", name .. ": /gchat version names this client's build")
 end
 
 done("test_boot")
