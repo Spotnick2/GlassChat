@@ -225,6 +225,13 @@ holds the contract. The migration notes are `C:\Projects\WoW\References\Docs\LIB
   - Sends are recorded from `hooksecurefunc(edit, "AddHistoryLine")`, installed **after** the
     login replay into the native history, so replayed lines aren't recorded again.
   - `record` skips secrets, empty lines and a repeat of the last line, and trims to the cap.
+  - **Never a secure command** (#165; `/target`, `/cast`, `/use`, `/focus`, `/click`...). Text an
+    addon puts in the box with `SetText` carries its taint: a secure command sent from it is
+    `ADDON_ACTION_FORBIDDEN`, blamed on GlassChat (measured 71542: `taint.log` names
+    `ChatFrame1EditBox:GetText()`). Typing it again works. So `secureCommand` (the first word,
+    through Blizzard's `IsSecureCmd`; a secret or a missing test counts as one) keeps them out of
+    `record`, the Up/Down walk (`recallable`, which leaves the saved list as it is) and the
+    native-history replay, and Up never starts on a typed one (Down would put it back as ours).
 - **`Copy.lua`** (#5): a window's lines as plain text, in a read-only glass window (`API.Window`,
   lifted from GlassPanel), **selected for Ctrl+C**. Addons can't write the clipboard here.
   - `Copy.Lines(f)` reads `GetMessageInfo` 1..N (1 = oldest). A secret line is never read: it

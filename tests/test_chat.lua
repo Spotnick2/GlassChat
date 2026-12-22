@@ -314,6 +314,46 @@ eq(edit:GetAttribute("tellTarget"), "Friend", "and its recipient")
 check(headers >= 1, "and the header is redrawn to match")
 edit:SetScript("OnTextChanged", nil)
 
+-- Secure commands (#165): text GlassChat puts in the box carries its taint,
+-- and the client refuses a secure command sent from it. So they are never
+-- recorded, recalled or replayed, and a typed one is never replaced.
+local H = GC.History._test
+GlassChatCharDB.sent = { "hello" }
+edit:AddHistoryLine("/target Flamekeeper")
+edit:AddHistoryLine("/Cast Fireball")
+eq(table.concat(GlassChatCharDB.sent, "|"), "hello", "a sent secure command is never recorded, in any case")
+edit:AddHistoryLine("/w Friend /target me")
+eq(GlassChatCharDB.sent[2], "/w Friend /target me", "  only the command counts: a whisper mentioning one is kept")
+GlassChatCharDB.sent = { "older", "/target Saved Before", "/s hi", "/tar x" }   -- saved by v1.0.0
+edit._scripts.OnEditFocusLost(edit)
+edit:SetText("")
+arrow("UP")
+eq(edit:GetText(), "/s hi", "Up skips a secure command an earlier version saved")
+arrow("UP")
+eq(edit:GetText(), "older", "  every one")
+arrow("UP")
+eq(edit:GetText(), "older", "  and stops at the oldest line it may bring back")
+eq(#GlassChatCharDB.sent, 4, "  the saved list itself is left as it was")
+arrow("DOWN"); arrow("DOWN")
+eq(edit:GetText(), "", "Down past the newest gives back the empty draft")
+edit:SetText("/target Flamekeeper")
+arrow("UP")
+eq(edit:GetText(), "/target Flamekeeper", "Up leaves a typed secure command alone (Down would put it back as ours)")
+arrow("DOWN")
+eq(edit:GetText(), "/target Flamekeeper", "  and Down too")
+WoW.makeTemporaryWindow(12)
+FCF_OpenTemporaryWindow("WHISPER", "Ann")
+eq(table.concat(ChatFrame12EditBox._history, "|"), "older|/s hi", "a new box's native history gets no secure command")
+check(H.secureCommand(WoW.Secret("t")), "a secret counts as one")
+check(not H.secureCommand("/dance"), "  an emote doesn't")
+check(not H.secureCommand("hello /target"), "  nor a line that isn't a command")
+rawset(_G, "IsSecureCmd", nil)
+check(H.secureCommand("/s hi"), "without Blizzard's test, any command counts as one")
+check(not H.secureCommand("hello"), "  but plain text still doesn't")
+rawset(_G, "IsSecureCmd", function() error("boom") end)
+check(H.secureCommand("/s hi"), "  nor when the test throws")
+rawset(_G, "IsSecureCmd", function(c) if WoW.secureCmds[c:upper()] then return true end end)
+
 -- A new history size reaches the saved list and the native history at once.
 GlassChatCharDB.sent = {}
 for i = 1, 30 do table.insert(GlassChatCharDB.sent, "l" .. i) end

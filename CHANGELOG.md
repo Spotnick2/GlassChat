@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Fixed: a `/target` (or `/cast`, `/use`, `/focus`...) brought back with Up was refused by the
+  game, with an error blaming Glass Chat. Up and Down now leave those commands out: type them
+  again instead.
+
 ## v1.0.0
 
 The first stable release: v1.0.0-beta3 out of beta, with nothing changed since. If you're new
