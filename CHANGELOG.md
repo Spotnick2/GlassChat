@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.0.1
 
 - Fixed: a `/target` (or `/cast`, `/use`, `/focus`...) brought back with Up was refused by the
   game, with an error blaming Glass Chat. Up and Down now leave those commands out: use Alt+Up
