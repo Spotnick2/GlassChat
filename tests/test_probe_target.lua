@@ -61,6 +61,11 @@ while rec.status == "active" do
         S.Poll()
         check(rec.at == i, key .. ": waits while you are still the target")
         me = false; S.Poll()
+        -- Another addon's refusal, or another action of ours, isn't this attempt's.
+        WoW.fire("ADDON_ACTION_FORBIDDEN", "OtherAddon", "TargetUnit()"); S.Poll()
+        WoW.fire("ADDON_ACTION_FORBIDDEN", "GlassChat", "CopyToClipboard()"); S.Poll()
+        WoW.fire("ADDON_ACTION_BLOCKED", "OtherAddon", "Frame:Show()"); S.Poll()
+        check(rec.at == i, key .. ": an unrelated refusal doesn't end the step")
         if PLAN[key] == "ran" then me = true; S.Poll()
         elseif PLAN[key] == "refused" then
             WoW.fire("ADDON_ACTION_FORBIDDEN", "GlassChat", "TargetUnit()"); S.Poll()
@@ -80,6 +85,13 @@ for _, key in ipairs(ORDER) do
     eq(R[key], PLAN[key] ~= "none" and PLAN[key] or nil, "16: " .. key .. " recorded as " .. PLAN[key])
 end
 check(logHas("16 recalled: refused (ADDON_ACTION_FORBIDDEN GlassChat TargetUnit())"), "  the refusal is logged with the addon")
+check(logHas("16 refused: ADDON_ACTION_FORBIDDEN OtherAddon TargetUnit() (not this check's)"), "  an unrelated one is still logged")
+for _, step in ipairs(steps) do
+    if step.wait and step.text:find("Up", 1, true) and not step.text:find("no Up", 1, true) then
+        check(step.text:find("Press Enter ONLY if the box shows exactly /target player", 1, true),
+            "a recall step sends only the exact command: " .. step.text:sub(75, 120))
+    end
+end
 check(logHas("16 typed=ran recalled=refused"), "  and the summary")
 eq(rawget(GC.db, "plainArrows"), false, "the owner's arrows setting is back")
 eq(ChatProbeDB.target.saved, nil, "  and the kept value cleared")

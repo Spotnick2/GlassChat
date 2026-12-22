@@ -98,7 +98,9 @@ types and times, never what anyone said.
 
 `/fp steps chat target` (`Tools/ChatProbe/Target.lua`), then the client's own taint log
 (`/console taintLog 1`, `Logs\taint.log`). Each attempt is `/target player`, out of combat; "refused"
-means `ADDON_ACTION_FORBIDDEN` naming GlassChat and `TargetUnit()`.
+means `ADDON_ACTION_FORBIDDEN` naming GlassChat and `TargetUnit()`. Reproducing 16.2 needs a
+GlassChat from before the fix: since it, Up brings back another line or nothing, so the step is
+ended by hand and recorded as `none`, the expected result. 16.7 is the same.
 
 | # | Question | Result |
 |---|---|---|

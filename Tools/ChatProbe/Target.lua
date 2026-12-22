@@ -16,6 +16,10 @@
 --   16.6  the same with them off (SetAltArrowKeyMode back to Blizzard's);
 --   16.7  after a /reload, where the native history holds only the lines
 --         GlassChat replayed into it (AddHistoryLine from addon code).
+-- 16.2 needs a GlassChat from before the fix (#165). Since it, Up never brings
+-- /target back: the step ends by hand with nothing recorded, the expected
+-- result, and so does 16.7. A recall step says to press Enter only on the exact
+-- text, so no older line of the owner's is ever sent.
 -- It never logs what anyone said: only which attempt ran or was refused, and
 -- the names of the addons the client refused.
 -- The owner's arrows setting is saved first and put back at the end
@@ -37,19 +41,25 @@ local function store()
 end
 
 --------------------------------------------------------------------------------
--- The client's refusals, any addon's: counted, with the addon and function
+-- The client's refusals: any addon's is logged, with the addon and function.
+-- Only the one an attempt can cause is counted: GlassChat's TargetUnit()
 --------------------------------------------------------------------------------
 
 local refusals = 0
 local watcher = CreateFrame("Frame")
 Probe:RegisterEvents(watcher, { "ADDON_ACTION_FORBIDDEN", "ADDON_ACTION_BLOCKED" })
 watcher:SetScript("OnEvent", function(_, event, addon, fn)
-    refusals = refusals + 1
+    local plain = function(v)
+        if issecretvalue and issecretvalue(v) then return "?" end
+        return type(v) == "string" and v or "?"
+    end
+    addon, fn = plain(addon), plain(fn)
+    local ours = event == "ADDON_ACTION_FORBIDDEN" and addon == "GlassChat" and fn == "TargetUnit()"
+    if ours then refusals = refusals + 1 end
     if type(ChatProbeDB) ~= "table" then return end
-    local t = store()
-    local plain = function(v) return type(v) == "string" and not (issecretvalue and issecretvalue(v)) and v or "?" end
-    t.last = event .. " " .. plain(addon) .. " " .. plain(fn)
-    say("16 refused: " .. t.last)
+    local line = event .. " " .. addon .. " " .. fn
+    if ours then store().last = line end
+    say("16 refused: " .. line .. (ours and "" or " (not this check's)"))
 end)
 
 --------------------------------------------------------------------------------
@@ -126,11 +136,12 @@ end
 -- The procedure
 --------------------------------------------------------------------------------
 
+local ONLY = "Press Enter ONLY if the box shows exactly /target player. Anything else, or nothing: press Escape twice, then Done"
 local CLEAR = "Press Escape to clear your target (out of combat, away from others is easiest). "
 
 Probe:Steps("target", {
     title = "GlassChat: /target brought back into the chat box (#165)",
-    rev = 1,
+    rev = 2,
     { text = "Saving your arrows setting and turning GlassChat's Up/Down on for the run.", auto = true,
       run = function()
           local G = need()
@@ -145,27 +156,27 @@ Probe:Steps("target", {
       wait = attempt("typed"), timeout = 600,
       check = function() return outcome("typed") == "ran", "a typed /target player ran" end },
     -- 16.2
-    { text = CLEAR .. "Open the chat box, press Up once (GlassChat brings back /target player) and press Enter.",
+    { text = CLEAR .. "Open the chat box, press Up once. " .. ONLY .. " (expected since the #165 fix: GlassChat no longer brings it back).",
       wait = attempt("recalled"), timeout = 600 },
     -- 16.3
     { text = CLEAR .. "Open the chat box, TYPE /target player again (no Up) and press Enter.",
       wait = attempt("typedAfterRefusal"), timeout = 600 },
     -- 16.4
-    { text = "Open the chat box, type /dance and press Enter. Then open it again, press Up to bring back /dance, and press Enter. Then Next." },
+    { text = "Open the chat box, type /dance and press Enter. Then open it again, press Up, and press Enter only if the box shows exactly /dance (else Escape). Then Next." },
     { text = CLEAR .. "Open the chat box, TYPE /target player (no Up) and press Enter.",
       wait = attempt("typedAfterRecall"), timeout = 600 },
     -- 16.5
-    { text = CLEAR .. "Open the chat box and press Alt+Up (Blizzard's own history) until /target player is back, then Enter. If Alt+Up brings nothing back, press Escape and Done.",
+    { text = CLEAR .. "Open the chat box and press Alt+Up (Blizzard's own history) until /target player is back. " .. ONLY .. ".",
       wait = attempt("altUpArrowsOn"), timeout = 600 },
     -- 16.6
     { text = "Turning GlassChat's Up/Down off (Blizzard's arrows back).", auto = true,
       run = function() need().Settings.SetPlainArrows(false); return "arrows off" end },
-    { text = CLEAR .. "Open the chat box and press Alt+Up until /target player is back, then Enter. If nothing comes back, press Escape and Done.",
+    { text = CLEAR .. "Open the chat box and press Alt+Up until /target player is back. " .. ONLY .. ".",
       wait = attempt("altUpArrowsOff"), timeout = 600 },
     -- 16.7
     { text = "Press Reload now (or type /reload). Blizzard's own history then holds only the lines GlassChat put back into it.",
       reload = true },
-    { text = CLEAR .. "Open the chat box and press Alt+Up until /target player is back, then Enter. If nothing comes back, press Escape and Done.",
+    { text = CLEAR .. "Open the chat box and press Alt+Up until /target player is back. " .. ONLY .. " (expected since the #165 fix: it is no longer replayed).",
       wait = attempt("altUpReplayed"), timeout = 600 },
     { text = "The results, and your arrows setting put back.", auto = true,
       run = function()
@@ -179,5 +190,4 @@ Probe:Steps("target", {
 
 Probe:Command("targetrestore", function() restoreOwn() end, "16 put back the arrows setting a stopped target run changed")
 
-NS._test.target = { attempt = attempt, restoreOwn = restoreOwn, summary = summary,
-    refuse = function() refusals = refusals + 1 end }
+NS._test.target = { attempt = attempt, restoreOwn = restoreOwn, summary = summary }
