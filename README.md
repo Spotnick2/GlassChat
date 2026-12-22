@@ -54,7 +54,8 @@ ignored, so no tabs open at login.
 
 **History.** Up and Down recall what you sent, with no Alt, and an unfinished whisper stays a
 whisper. Commands that target, cast or use (`/target`, `/cast`, `/use`, `/focus`...) are left out:
-the game only runs those when you type them yourself. Each window keeps 1000 lines instead of 128
+the game refuses those from an addon. Alt+Up, the game's own history, brings back the ones you
+typed since your last login or `/reload`. Each window keeps 1000 lines instead of 128
 (`/gchat lines`). `/gchat keep on` brings back what players said after a `/reload` or the next
 login, above a "previous session" line: up to 200 lines per window, a day old at most, never
 addon or system lines. It is off by default.
