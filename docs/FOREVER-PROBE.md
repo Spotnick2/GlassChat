@@ -7,7 +7,8 @@ The raw log is `WTF\Account\<account>\SavedVariables\ChatProbe.lua`. Item number
 **Running it (since ForeverProbe):** ChatProbe is a ForeverProbe module (`..\ForeverProbe`,
 `docs/GUIDE.md`; the cross-project entry point is `C:\Projects\WoW\References\Docs\PROBES.md`).
 `/cprobe` is gone: the commands are `/fp chat <item>` (`/fp chat` lists them).
-1. `pwsh Tools\deploy.ps1 -Probe` deploys ForeverProbe first, then ChatProbe. `/reload`.
+1. `pwsh Tools\deploy.ps1 -Probe` deploys ForeverProbe and ChatProbe, through ForeverProbe's
+   `deploy.ps1 -Module` (it lints the module and stamps `## X-FP-Commit`). `/reload`.
 2. `/fp` opens the console **before** an experiment. The diagnostics land there and in
    `ChatProbeDB.log`, never in chat. Only the chat stimuli (item 4's link, item 8's routed line)
    are written to chat, on purpose. Blocked actions are ForeverProbe's baseline lines, in the same
@@ -57,7 +58,7 @@ character that made it (item 8; its `chat-cache.txt` lists `WINDOW 5 / NAME Prob
 ## The Pearl look (item 14, 2026-10-18)
 
 `/fp steps chat pearl`, the in-game checks of `docs/PEARL-HANDOFF.md` (#101) as a guided procedure,
-run #151 on **1.60.1.70450** (newer than `MEASURED_ON_BUILD` 70374), with LibGlass r11 and the
+run #151 on **1.60.1.70450**, with LibGlass r11 and the
 `pearl` preset. The procedure saves the owner's opacities, tune values and spam icon first, and
 puts them back at the end (`/fp chat pearlrestore` after a stopped run).
 

@@ -1,5 +1,5 @@
 # WowTestKit for these tests: the commit, and the client build to test against.
-# build stays 70959 with MEASURED_ON_BUILD and the GetBuildInfo stub: moving to a newer build is a re-measure in game first.
-sha=3cba24fd68e35758c19671bcedfefa9ad228c60f
+# build is the kit data the tests run against, the one the GetBuildInfo stub names. It moves only at an Interface bump, or when a test needs a newer build's data.
+sha=d6b3190a6015b30bb140ab5692778726598fa993
 build=70959
 api=2

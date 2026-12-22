@@ -93,7 +93,6 @@ function Methods.GetMessageInfo(f, i)
     local m = f._messages[i]
     if m ~= nil then return m, 1, 1, 1 end
 end
-function Methods.GetID(w) return w._id or 0 end
 function Methods.SetFocus(e) e._focused = true end
 function Methods.ClearFocus(e) e._focused = false end
 function Methods.HasFocus(e) return e._focused == true end
@@ -106,9 +105,8 @@ function Methods.GetFadeDuration(f) return f._fadeDuration or 3 end
 function Methods.AtBottom(f) return f._atBottom ~= false end
 function Methods.ResetAllFadeTimes(f) end
 function Methods.HighlightText(e) e._highlighted = true end
-function Methods.GetVerticalScrollRange(w) return w._yrange or 0 end
--- ScrollingMessageFrame: the line limit (stock 128, ChatFrameOverrides.lua:3).
-function Methods.SetMaxLines(f, n) f._maxLines = n end
+-- ScrollingMessageFrame: the line limit, stock 128 on a chat window
+-- (ChatFrameOverrides.lua:3); the core's SetMaxLines sets it.
 function Methods.GetMaxLines(f) return f._maxLines or 128 end
 
 -- EditBox: arrow mode and the sent history, kept like the client: newest

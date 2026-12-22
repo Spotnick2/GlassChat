@@ -86,7 +86,8 @@ end
 
 -- Load the addon the way the client does: every TOC file with (name, ns),
 -- the library's XML expanded in place, then ADDON_LOADED, PLAYER_LOGIN,
--- PLAYER_ENTERING_WORLD (initial login).
+-- PLAYER_ENTERING_WORLD (isInitialLogin, isReloadingUi): an initial login,
+-- a /reload with opts.reload, or neither with opts.initialLogin = false.
 function loadAddon(opts)
     opts = opts or {}
     if not rawget(_G, "ChatFrame1") then
@@ -123,7 +124,7 @@ function loadAddon(opts)
         end
     end
     WoW.fire("PLAYER_LOGIN")
-    WoW.fire("PLAYER_ENTERING_WORLD", opts.initialLogin ~= false, false)
+    WoW.fire("PLAYER_ENTERING_WORLD", opts.initialLogin ~= false and not opts.reload, opts.reload == true)
     WoW.tick()
     return GlassChat
 end

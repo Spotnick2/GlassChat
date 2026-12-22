@@ -277,7 +277,7 @@ function GC.HelpLines()
     say("/gchat copy - this window's lines, selected for Ctrl+C (or the Copy button)")
     say("/gchat tune - adjust the panel's edge, shadow and sheen live")
     say("/gchat failures - what failed to build or register")
-    say("/gchat version - client build vs the measured one")
+    say("/gchat version - your game client's build, for a bug report")
     for _, line in ipairs(pluginHelp) do say(line) end
     return out
 end
@@ -395,7 +395,7 @@ local function slash(msg, editBox)
     elseif cmd == "failures" then
         failures()
     elseif cmd == "version" then
-        say("client " .. API.ClientBuild() .. ", measured on " .. GC.MEASURED_ON_BUILD)
+        say("client " .. API.ClientBuild())
     elseif TOGGLES[cmd] then
         local v = flag(arg)
         if v == nil then say("/gchat " .. cmd .. " on/off"); return end
@@ -476,15 +476,8 @@ boot:SetScript("OnEvent", function(_, event, arg1, arg2)
     elseif event == "ADDON_ACTION_BLOCKED" or event == "ADDON_ACTION_FORBIDDEN" then
         GC.OnBlocked(event, arg1, arg2)
     elseif event == "PLAYER_ENTERING_WORLD" then
-        -- arg1 = isInitialLogin: warn and offer at a real login, never on /reload.
+        -- arg1 = isInitialLogin: offer at a real login, never on /reload.
         if arg1 and GC.Layout then GC.Layout.ScheduleOffer() end
-        -- The build warning, likewise, and in a dev build only (owner): it asks
-        -- the developer to re-measure; a player can't act on it.
-        -- /gchat version still shows both builds.
-        if arg1 and GC.IsDev() and API.ClientBuild() ~= GC.MEASURED_ON_BUILD then
-            say("client build " .. API.ClientBuild() .. " differs from the one this addon was measured on ("
-                .. GC.MEASURED_ON_BUILD .. "). Things may misbehave until it is re-checked.")
-        end
     end
 end)
 API.RegisterEvents(boot, { "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "ADDON_ACTION_BLOCKED", "ADDON_ACTION_FORBIDDEN" })

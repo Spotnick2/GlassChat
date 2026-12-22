@@ -4,27 +4,40 @@
     The repo keeps "## Version: @project-version@" for the packager; the deployed
     copy gets "dev". The repo copy is never modified.
 
-    ChatProbe is a ForeverProbe module, so -Probe and -ProbeOnly deploy the
-    ForeverProbe checkout first ($env:FOREVERPROBE, else ..\ForeverProbe)
-    through its own Tools\deploy.ps1, and stop if it refuses.
+    ChatProbe is a ForeverProbe module: -Probe and -ProbeOnly hand it to the
+    ForeverProbe checkout's own Tools\deploy.ps1 -Module ($env:FOREVERPROBE,
+    else ..\ForeverProbe; #163). It checks the module (its TOC's files,
+    luac -p), deploys the host, copies only what the TOC lists, stamps the
+    copied TOC with ## X-FP-Commit, lints the globals and removes files the TOC
+    no longer lists. A refusal copies nothing.
 
-    The glass material is the embedded LibGlass-1.0. The packager fetches it
-    into Libs\LibGlass-1.0 (.pkgmeta externals); for a dev copy this script
-    hands that job to the LibGlass checkout's own deploy.ps1, which checks the
-    checkout, copies only the shipped files and prints its commit. The checkout
-    is $env:LIBGLASS, else ..\LibGlass (GlassUnitFrames' pattern, #64).
+    LibGlass-1.0 and LibAccountSync-1.0 are embedded. The packager fetches them
+    into Libs\ (.pkgmeta externals); for a dev copy this script hands that job
+    to each library checkout's own deploy.ps1, which checks the checkout, copies
+    only the shipped files and prints its commit.
+
+    Which checkouts (#164): each library at its .pkgmeta pin, what the release
+    ships. The shared Use-LibAt.ps1 -Pin -KeepSet makes clean cached copies at
+    the pins and prints each one's commit; with -PassThru it sets nothing in the
+    session. A variable already set wins ($env:LIBGLASS, $env:LIBACCOUNTSYNC), so
+    Use-LibAt.ps1 -Lib LibGlass -PR <n> -Deploy deploys that pull request. If a
+    pin can't be resolved, nothing is deployed. -SiblingLibs skips the pins, to
+    try local library work: each library is then its variable, else the sibling
+    checkout, on whatever branch it is.
 
     Usage:
         pwsh Tools/deploy.ps1               # GlassChat
         pwsh Tools/deploy.ps1 -Probe        # ...and ChatProbe
         pwsh Tools/deploy.ps1 -ProbeOnly    # just ChatProbe
+        pwsh Tools/deploy.ps1 -SiblingLibs  # with ..\LibGlass and ..\LibAccountSync as they are
         pwsh Tools/deploy.ps1 -AddOnsPath "D:\...\_forever_\Interface\AddOns"
 #>
 
 param(
     [string]$AddOnsPath = "C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns",
     [switch]$Probe,
-    [switch]$ProbeOnly
+    [switch]$ProbeOnly,
+    [switch]$SiblingLibs
 )
 
 $ErrorActionPreference = "Stop"
@@ -32,15 +45,48 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 if (-not (Test-Path $AddOnsPath)) { Write-Error "AddOns path not found: $AddOnsPath"; exit 1 }
 
 . (Join-Path $PSScriptRoot "LibGlassPin.ps1")
-$LibGlass = if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path (Split-Path -Parent $RepoRoot) "LibGlass" }
-$LibSync = if ($env:LIBACCOUNTSYNC) { $env:LIBACCOUNTSYNC } else { Join-Path (Split-Path -Parent $RepoRoot) "LibAccountSync" }
 $ForeverProbe = if ($env:FOREVERPROBE) { $env:FOREVERPROBE } else { Join-Path (Split-Path -Parent $RepoRoot) "ForeverProbe" }
+
+# The two library checkouts, LibGlass then LibAccountSync. Without -SiblingLibs
+# each must come back from Use-LibAt.ps1, or the deploy stops here: never a
+# silent sibling.
+function Get-LibRoots {
+    if ($SiblingLibs) {
+        $parent = Split-Path -Parent $RepoRoot
+        $(if ($env:LIBGLASS) { $env:LIBGLASS } else { Join-Path $parent "LibGlass" })
+        $(if ($env:LIBACCOUNTSYNC) { $env:LIBACCOUNTSYNC } else { Join-Path $parent "LibAccountSync" })
+        return
+    }
+    $useLibAt = "C:\Projects\WoW\References\Tools\Use-LibAt.ps1"
+    Write-Host "Libraries at their .pkgmeta pins (-SiblingLibs for the sibling checkouts):" -ForegroundColor Cyan
+    $libs = $null
+    try {
+        $global:LASTEXITCODE = 0
+        $libs = & $useLibAt -Repo $RepoRoot -Pin -KeepSet -PassThru |
+            Where-Object { $_ -is [Collections.IDictionary] } | Select-Object -Last 1
+        if ($LASTEXITCODE -ne 0) { $libs = $null }
+    } catch {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+    }
+    $missing = @("LIBGLASS", "LIBACCOUNTSYNC") | Where-Object { -not ($libs -and $libs[$_]) }
+    if ($missing) {
+        Write-Error "the libraries' pins could not be resolved by $useLibAt (no $($missing -join ', ')); nothing was deployed (-SiblingLibs deploys the sibling checkouts)"
+        exit 1
+    }
+    $libs["LIBGLASS"]
+    $libs["LIBACCOUNTSYNC"]
+}
 
 function Deploy-Addon {
     $dest = Join-Path $AddOnsPath "GlassChat"
-    # Only the addon needs the library: -ProbeOnly works without a checkout (review of #30).
+    # Only the addon needs the libraries: -ProbeOnly works without them (review of #30).
+    $LibGlass, $LibSync = Get-LibRoots
     if (-not (Test-Path -LiteralPath (Join-Path $LibGlass "Tools\deploy.ps1"))) {
         Write-Error "LibGlass checkout not found at $LibGlass (clone github.com/Spotnick2/LibGlass there, or set `$env:LIBGLASS)"
+        exit 1
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $LibSync "Tools\deploy.ps1"))) {
+        Write-Error "LibAccountSync checkout not found at $LibSync (clone github.com/Spotnick2/LibAccountSync there, or set `$env:LIBACCOUNTSYNC)"
         exit 1
     }
     Write-LibGlassPinStatus $RepoRoot $LibGlass "this deploy tests a library the release won't ship"
@@ -50,10 +96,6 @@ function Deploy-Addon {
     & pwsh -NoProfile -File (Join-Path $LibGlass "Tools\deploy.ps1") -Addon GlassChat -AddOnsPath $AddOnsPath
     if ($LASTEXITCODE -ne 0) { Write-Error "LibGlass deploy refused; GlassChat was not touched"; exit 1 }
     # LibAccountSync-1.0 the same way (Spam & Ignore's list copy, #33).
-    if (-not (Test-Path -LiteralPath (Join-Path $LibSync "Tools\deploy.ps1"))) {
-        Write-Error "LibAccountSync checkout not found at $LibSync (clone github.com/Spotnick2/LibAccountSync there, or set `$env:LIBACCOUNTSYNC)"
-        exit 1
-    }
     Write-LibGlassPinStatus $RepoRoot $LibSync "this deploy tests a library the release won't ship" "Libs/LibAccountSync-1.0"
     & pwsh -NoProfile -File (Join-Path $LibSync "Tools\deploy.ps1") -Addon GlassChat -AddOnsPath $AddOnsPath
     if ($LASTEXITCODE -ne 0) { Write-Error "LibAccountSync deploy refused; GlassChat was not touched"; exit 1 }
@@ -106,23 +148,19 @@ function Deploy-Addon {
 }
 
 function Deploy-Probe {
-    # The host first: ChatProbe has ## Dependencies: ForeverProbe, so without
-    # it the client loads no ChatProbe at all.
-    if (-not (Test-Path -LiteralPath (Join-Path $ForeverProbe "Tools\deploy.ps1"))) {
+    $hostDeploy = Join-Path $ForeverProbe "Tools\deploy.ps1"
+    if (-not (Test-Path -LiteralPath $hostDeploy)) {
         Write-Error "ForeverProbe checkout not found at $ForeverProbe (clone github.com/Spotnick2/ForeverProbe there, or set `$env:FOREVERPROBE)"
         exit 1
     }
-    & pwsh -NoProfile -File (Join-Path $ForeverProbe "Tools\deploy.ps1") -AddOnsPath $AddOnsPath
-    if ($LASTEXITCODE -ne 0) { Write-Error "ForeverProbe deploy refused; ChatProbe was not touched"; exit 1 }
-    $dest = Join-Path $AddOnsPath "ChatProbe"
-    Write-Host "Deploying ChatProbe -> $dest" -ForegroundColor Cyan
-    New-Item -ItemType Directory -Force -Path $dest | Out-Null
-    # The TOC and Lua only.
-    Get-ChildItem -LiteralPath (Join-Path $RepoRoot "Tools\ChatProbe") -File |
-        Where-Object { $_.Extension -in ".toc", ".lua" } | ForEach-Object {
-        Copy-Item -LiteralPath $_.FullName -Destination (Join-Path $dest $_.Name) -Force
-        Write-Host "  $($_.Name)"
+    # A checkout from before ForeverProbe#47 has no -Module: it would deploy
+    # only the host and exit 0 (GlassPanel's deploy has the same guard).
+    if (-not (Get-Command -Name $hostDeploy).Parameters.ContainsKey("Module")) {
+        Write-Error "ForeverProbe at $ForeverProbe has no deploy.ps1 -Module (ForeverProbe#47): update that checkout"
+        exit 1
     }
+    & pwsh -NoProfile -File $hostDeploy -AddOnsPath $AddOnsPath -Module (Join-Path $RepoRoot "Tools\ChatProbe")
+    if ($LASTEXITCODE -ne 0) { Write-Error "probe deploy refused (ChatProbe)"; exit 1 }
 }
 
 if (-not $ProbeOnly) { Deploy-Addon }
