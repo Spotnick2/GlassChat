@@ -6,6 +6,7 @@
 ## Dependencies: ForeverProbe
 ## OptionalDeps: GlassChat
 ## SavedVariables: ChatProbeDB
+## X-FP-Globals: ChatTypeInfo
 
 ChatProbe.lua
 Audit.lua

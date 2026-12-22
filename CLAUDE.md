@@ -69,7 +69,7 @@ TOC load order: `Libs\LibGlass-1.0\LibGlass-1.0.xml` (the embedded material) →
     `/gchat failures` (#132). **A protected call the client refuses** (`ADDON_ACTION_BLOCKED` /
     `FORBIDDEN` naming GlassChat or the plugin; no `pcall` sees it) is recorded there too, as
     `blocked <fn>` / `forbidden <fn>`, said once a session (`GC.OnBlocked`, the boot frame);
-  - `MEASURED_ON_BUILD`;
+  - `ClientBuild`, what `/gchat version` prints for a bug report;
   - the dialog helpers lifted from GlassPanel's Compat (`Window`, `Button`, `AutoHideScrollBar`),
     and `ShowWindow`, which opens a window in front of the others (they share one strata, #106).
     They use `GlassChat.Glass` at call time, never at load.
@@ -97,10 +97,13 @@ holds the contract. The migration notes are `C:\Projects\WoW\References\Docs\LIB
   - `.pkgmeta` externals put it in `Libs\LibGlass-1.0\`. That's the only supported path:
     `MEDIA` is derived from it.
   - The TOC loads its XML first.
-  - `Libs/` is gitignored. A dev copy comes from the LibGlass checkout (`$env:LIBGLASS`,
-    default `..\LibGlass`) through its own `Tools\deploy.ps1`, which `Tools\deploy.ps1` here
-    calls first.
-  - The tests load the same checkout, and fail loudly without one.
+  - `Libs/` is gitignored. A dev copy comes from a LibGlass checkout through its own
+    `Tools\deploy.ps1`, which `Tools\deploy.ps1` here calls first. That checkout is a cached copy
+    at the `.pkgmeta` pin (`Use-LibAt.ps1`, #164), LibAccountSync's too. A set `$env:LIBGLASS` or
+    `$env:LIBACCOUNTSYNC` wins, and `-SiblingLibs` deploys `..\LibGlass` and `..\LibAccountSync`
+    as they are.
+  - The tests load `$env:LIBGLASS`, else `..\LibGlass`, and fail loudly without one. To run them at
+    the pins: `pwsh C:\Projects\WoW\References\Tools\Use-LibAt.ps1 -Repo . -Pin -Run 'pwsh -NoProfile -File tests/run.ps1'`.
 - **The pin:** `.pkgmeta` pins a tag (read the tag there: it is written only once), **never `tag: latest`**.
   - Bump it only in a release made anyway: players get library fixes earlier through whichever
     glass addon ships the newest copy, since LibStub runs that one.
@@ -664,7 +667,7 @@ holds the contract. The migration notes are `C:\Projects\WoW\References\Docs\LIB
 - **`GlassChat.lua`**: bootstrap. Account-wide settings live in `GlassChatDB` (owner: no
   per-character setup); only the sent history is per character, in `GlassChatCharDB`.
   `GC.Settings.*` is the one place settings change (`/gchat` and the options page). It
-  also holds `/gchat` and the login warning when the build differs from `MEASURED_ON_BUILD` (dev builds only).
+  also holds `/gchat`. A login says nothing about the client's build (#160, `test_boot`).
   There's no combat queue: chat frames aren't protected. If a feature ever needs one, lift
   GlassRaidFrames' `WhenOutOfCombat` (one queue only).
 - **Plugins** (`Plugins/<Name>/`, GlassPanel's pattern): each is its own addon, with
@@ -778,8 +781,9 @@ holds the contract. The migration notes are `C:\Projects\WoW\References\Docs\LIB
     `WTF\Account\<account>\SavedVariables\ChatProbe.lua`.
   - **It never logs what anyone said**, only the type and length of each value and whether it was
     secret (`test_probe` pins this).
-  - `Tools\deploy.ps1 -Probe` / `-ProbeOnly` deploy the host first (`$env:FOREVERPROBE`, else
-    `..\ForeverProbe`). The tests load the host from the same checkout. ForeverProbe is private,
+  - `Tools\deploy.ps1 -Probe` / `-ProbeOnly` deploy it through the host's own `deploy.ps1 -Module`
+    (`$env:FOREVERPROBE`, else `..\ForeverProbe`), which deploys the host too, lints the module's
+    globals and stamps its TOC with `## X-FP-Commit`. The tests load the host from the same checkout. ForeverProbe is private,
     so CI skips `test_probe` (`FOREVERPROBE_OPTIONAL=1`): run `tests\run.ps1` locally before a
     PR that touches the probe.
   - Clear the log only with `Probe:ClearLog()`: the host holds `ChatProbeDB.log` by reference.
@@ -795,8 +799,8 @@ exists here.
   notes, measured on the live client. Treat them as fact; don't re-derive them. Other sessions
   edit this file, so write new addon-agnostic findings there (it has no chat section yet; the
   probe results belong in one), not into a copy in this repo.
-- `C:\Projects\WoW\References\Forever\api\forever-api-1.60.1.70959.md` is the full API dump for the current
-  build. It lists documented functions and events, enums, **widget methods** (the only list of
+- `C:\Projects\WoW\References\Forever\api\forever-api-<version>.<build>.md` is the full API dump of a
+  build: use the highest one there. It lists documented functions and events, enums, **widget methods** (the only list of
   those) and the `_G` walk. FrameXML tables such as `ChatTypeInfo` aren't in it. It proves a name
   exists, not that it works. **Presence is not a contract.**
 - For a live check in game: `/api search <name>`, `/api system list`, `/api <system> list`.
@@ -832,9 +836,11 @@ we don't use. Worth reading:
 Prat is **GPL-3.0** and this repo is **MIT**, so lifting Prat code would make that file GPL: take ideas only, unless the owner agrees. Attribution would go in the file
 header. Prefer our own code anyway: Prat's is written for its Ace3 pipeline.
 
-Keep a `MEASURED_ON_BUILD` constant in the source, matching the dump's build (`1.60.1.70959`),
-and warn at login when `GetBuildInfo()` differs, in a dev build only (owner: a player can't act on
-it; `/gchat version` shows both). Bump it only after re-measuring in game.
+**A new client build** with the same Interface is a diff, made centrally (root `CLAUDE.md`, "Forever
+API reference and new client builds"): only a name this addon uses that the diff removed or changed
+gets checked, from its own issue. An Interface bump is the full re-check of what this addon measured.
+The addon records no build and says nothing about it at login (#160). Each finding in `docs/` keeps
+the build it was measured on beside it.
 
 ## Toolchain and commands
 
@@ -847,16 +853,16 @@ not a newer Lua that may be first on `PATH`.
 pwsh tests\run.ps1                                                   # luac -p on our files + probe + every tests\test_*.lua, through WowTestKit at its pin (needs ..\LibGlass, ..\LibAccountSync and ..\ForeverProbe, or their env vars)
 pwsh tests\run.ps1 -KitDev                                           # the same against the ..\WowTestKit working copy
 & 'C:\Program Files (x86)\Lua\5.1\lua.exe' tests\test_boot.lua      # one test, run from the repo root (after run.ps1 has cached the kit)
-pwsh Tools\deploy.ps1 -Probe                                         # copy the addon (+ ForeverProbe, then ChatProbe) into AddOns
+pwsh Tools\deploy.ps1 -Probe                                         # copy the addon, its libraries at their pins (+ ForeverProbe and ChatProbe) into AddOns
 ```
 
-- **Default AddOns path:** `C:\Program Files (x86)\World of Warcraft\_classic_beta_\Interface\AddOns`.
+- **Default AddOns path:** `C:\Program Files (x86)\World of Warcraft\_forever_\Interface\AddOns`.
   The deploy script takes `-AddOnsPath`.
 - **Deploy** rewrites `## Version: @project-version@` to `dev` in the deployed copy only. Never
   commit a literal version over that token; the packager needs it.
 - **In game:**
   - Run `/console scriptErrors 1` first, because errors are off by default. Then `/reload`.
-  - A brand-new addon folder needs a full client restart.
+  - A brand-new addon folder loads with `/reload` too (porting guide §5).
   - Check the AddOns list shows the addon enabled **and not flagged out of date**.
   - Error delivery stops after 100 errors in a session.
 
@@ -910,8 +916,8 @@ pwsh Tools\deploy.ps1 -Probe                                         # copy the 
 
 The `tests\` harness is built on **WowTestKit** (`..\WowTestKit`, Spotnick2/WowTestKit; its
 README is the reference): plain Lua 5.1 scripts with no dependencies. `tests\kit.pin` names the
-kit commit and the build to test against (`70959`, with `MEASURED_ON_BUILD`: a newer build is a
-re-measure first). The kit's core gives `check` / `eq` / `done` (with the stray-`|` check), strict
+kit commit and the build whose data the tests use (it moves only at an Interface bump, or when a
+test needs a newer build's data). The kit's core gives `check` / `eq` / `done` (with the stray-`|` check), strict
 globals, secrets, widgets that record every method called, timers and the `WoW` driving table.
 `tests\wow_stubs.lua` loads it, adds the chat's client APIs and replaces a core method where
 GlassChat's tests need their own; `tests\harness.lua` keeps `loadAddon` / `newChat` / `chatHas`.

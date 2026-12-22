@@ -29,6 +29,6 @@ $kit = Get-WowTestKit -RepoRoot $RepoRoot -KitDev:$KitDev
 # The TOC's files are syntax-checked by the kit; these are the rest of ours.
 $extra = @(Get-ChildItem -Path (Join-Path $RepoRoot "Plugins") -Recurse -Filter "*.lua" -ErrorAction SilentlyContinue |
     ForEach-Object { $_.FullName })
-$extra += "Tools\ChatProbe\ChatProbe.lua", "Tools\ChatProbe\Audit.lua"
+$extra += "Tools\ChatProbe\ChatProbe.lua", "Tools\ChatProbe\Audit.lua", "Tools\ChatProbe\Target.lua"
 & (Join-Path $kit "scripts\run.ps1") -RepoRoot $RepoRoot -Toc "GlassChat.toc" -Extra $extra -Lua $Lua
 exit $LASTEXITCODE

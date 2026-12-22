@@ -137,7 +137,7 @@ LibAccountSync and ForeverProbe next to this one (`..\LibGlass`, `..\LibAccountS
 
 ```powershell
 pwsh tests\run.ps1        # syntax check plus every tests\test_*.lua
-pwsh Tools\deploy.ps1     # the addon and its libraries into your AddOns folder
+pwsh Tools\deploy.ps1 -SiblingLibs   # the addon and those two libraries into your AddOns folder
 ```
 
 ## Licence
