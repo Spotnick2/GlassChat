@@ -3,8 +3,8 @@
 ## Unreleased
 
 - Fixed: a `/target` (or `/cast`, `/use`, `/focus`...) brought back with Up was refused by the
-  game, with an error blaming Glass Chat. Up and Down now leave those commands out: type them
-  again instead.
+  game, with an error blaming Glass Chat. Up and Down now leave those commands out: use Alt+Up
+  instead, the game's own history, for the ones you typed since your last login or `/reload`.
 
 ## v1.0.0
 

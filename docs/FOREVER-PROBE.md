@@ -107,7 +107,8 @@ ended by hand and recorded as `none`, the expected result. 16.7 is the same.
 | 16.1 | A typed `/target player` in a fresh session. | **Runs** (session #965-967, no refusal). One earlier run (#962) recorded a refusal, but the owner may have used Up or targeted an NPC first in it: not counted. |
 | 16.2 | The same, brought back with GlassChat's Up (`History.lua`, `edit:SetText`). | **Refused.** `taint.log`: "An action was blocked because of taint from GlassChat - TargetUnit()", with `ChatFrame1EditBox:GetText()` as the source: the box's text carries the taint of the code that set it. Also out of combat (2026-12-14, in a dungeon) and in combat (2026-12-12). |
 | 16.3 | Typed again right after a refused one. | **Runs** (one refusal logged in session #967 for the sequence typed, Up, typed). Typing the text makes it the player's again: nothing sticks. |
-| 16.4-16.7 | A recalled emote before a typed `/target`; Blizzard's Alt+Up, with GlassChat's arrows on, off, and after a reload (only replayed lines). | Not measured cleanly (#962's run was mixed up). Not needed for the fix: secure commands are no longer recalled or replayed. |
+| 16.5 | Typed, then brought back with Blizzard's own Alt+Up, GlassChat's arrows on (the default). | **Runs** (owner, by hand, 2026-12-22, with the fix): the client puts that text back, not an addon. |
+| 16.4, 16.6, 16.7 | A recalled emote before a typed `/target`; Alt+Up with GlassChat's arrows off, and after a reload (only replayed lines). | Not measured cleanly (#962's run was mixed up). Not needed for the fix: secure commands are no longer recalled or replayed. |
 
 **What GlassChat does:** a secure command (Blizzard's `IsSecureCmd`) is never recorded, recalled
-or replayed into the native history, and Up leaves a typed one alone (#165).
+or replayed into the native history, and Up leaves a typed one alone (#165). Alt+Up repeats one typed since the last login or `/reload`.

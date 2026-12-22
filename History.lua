@@ -16,7 +16,8 @@
 -- command sent from it is refused and blamed on GlassChat (measured
 -- 2026-12-21, 71542: taint.log names ChatFrame1EditBox:GetText() as the
 -- source of "TargetUnit() blocked because of taint from GlassChat"). Typing
--- the text again makes it the player's: the next typed /target works.
+-- the text again makes it the player's: the next typed /target works. So
+-- does Alt+Up (owner, 2026-12-22): the client itself puts back the line.
 
 GlassChat = GlassChat or {}
 local GC = GlassChat

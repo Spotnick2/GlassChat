@@ -232,6 +232,8 @@ holds the contract. The migration notes are `C:\Projects\WoW\References\Docs\LIB
     through Blizzard's `IsSecureCmd`; a secret or a missing test counts as one) keeps them out of
     `record`, the Up/Down walk (`recallable`, which leaves the saved list as it is) and the
     native-history replay, and Up never starts on a typed one (Down would put it back as ours).
+    **Alt+Up, the native history, does repeat one** typed this session (owner, 2026-12-22, plain
+    arrows on): no addon sets that text. Never replay one into it, which is unmeasured.
 - **`Copy.lua`** (#5): a window's lines as plain text, in a read-only glass window (`API.Window`,
   lifted from GlassPanel), **selected for Ctrl+C**. Addons can't write the clipboard here.
   - `Copy.Lines(f)` reads `GetMessageInfo` 1..N (1 = oldest). A secret line is never read: it
