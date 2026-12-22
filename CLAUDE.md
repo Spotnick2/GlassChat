@@ -967,7 +967,7 @@ it goes red.
   the TOC; `WAGO_API_TOKEN` is a repo secret). A tag runs `package-check.yml`'s `check`, then
   `release` (GitHub, with `release.json`) and `wago`, per `References\Docs\RELEASING.md`. An
   alpha tag (`vX.Y.Z-alpha1`) falls back to `## Unreleased` for its notes. The CurseForge
-  description is the untracked `README.curseforge.md` (in `.git/info/exclude`). Releasing is the
+  description is `README.curseforge.md` (tracked since v1.0.1, never shipped). Releasing is the
   owner's call; don't suggest a tag.
 - **A GitHub Release for every `v*` tag** (#70, AltStable's job from its #209): `package-check.yml`'s
   `release` job, the only one with `contents: write`.
@@ -986,12 +986,12 @@ it goes red.
   `git tag` before adding a line under it (#149 and #151 wrote under v1.0.0-beta2, out since a
   week; #152 moved them).
 - **A release tag (`vX.Y.Z`, not an alpha or beta) updates both READMEs** in its prep PR
-  (RELEASING.md §3, #140): `README.md` and the untracked `README.curseforge.md` describe what
+  (RELEASING.md §3, #140): `README.md` and `README.curseforge.md` (a presentation page) describe what
   this release does (features, commands, options, limits, screenshots) and nothing it no longer
   does. Say in the PR whether `README.curseforge.md` changed: the owner pastes it into CurseForge
   and Wago's Description tab after the release.
-- `.pkgmeta` ignores `.github`, `.claude`, `docs`, `tests`, `Tools`, `CLAUDE.md`, `README.md` and
-  `CHANGELOG.md`.
+- `.pkgmeta` ignores `.github`, `.claude`, `docs`, `tests`, `Tools`, `CLAUDE.md`, `README.md`,
+  `README.curseforge.md` and `CHANGELOG.md`.
 
 ## Conventions
 
